@@ -34,9 +34,11 @@ Check: `ls ~/labs/week10/scripts` lists `03_airsim_ros2_bridge.py  04_px4_ros2_b
 **No NVIDIA GPU (route C):** `drone-sim start --no-gpu` in T1. In T2 run the PX4 bridge (`04_px4_ros2_bridge.py`) as
 usual, and instead of the AirSim bridge (`03_…`, which needs AirSim) run
 `ros2 run topic_tools relay /drone/px4/odom /drone/odom`, so the scripts find `/drone/odom`. The take-off and land
-services, `cmd_vel`, A2 and your mission node's flying and watchdog parts then work (tested 2 Dec 2026). There is no
-camera and no simulator truth: A1's image, A3's truth-against-estimate comparison and the photos in the TODO need
-route A or B – do them with a classmate or on a rented GPU.
+services, `cmd_vel` and A2 then work (tested 2 Dec 2026: the square finished 0.24 m from its start). There is no
+camera and no simulator truth: A1's image, A3's truth-against-estimate comparison and TODO 2 (the photos) need route
+A or B – do them with a classmate or on a rented GPU. In your mission node a correct camera watchdog **lands the
+drone after 2 s** on route C ("no camera image") – that is the watchdog working; to test TODO 1 on route C,
+comment out the camera check for that run and put it back afterwards.
 
 ## The bricks this week
 

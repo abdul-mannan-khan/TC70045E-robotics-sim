@@ -1,11 +1,12 @@
-# Week 12 – Hardware in the Loop: from Simulation to a Real Autopilot (A2 due)
+# Week 12 – Hardware in the Loop: from Simulation to a Real Autopilot
 
 In Weeks 9 and 10 the autopilot was a program: PX4 running inside the drone container (**software in the loop**,
 SITL). This week the same mission meets real hardware. In **hardware in the loop** (HIL) a real **Pixhawk 6C**
 flight controller runs PX4, a **Jetson Orin Nano Super** is its companion computer, and AirSim still simulates the
 world. The lecturer demonstrates HIL; you work in SITL on the same software. Your activity is the software's
 "bring-up test": a **pre-flight check** that decides whether the mission may fly. The second half of the session is
-for your **A2 report**.
+for **exam practice**: A2 is a closed-book exam on Weeks 1–12 (block diagram, explanation, calculation) – work
+through the practice questions and the interactive practice pages on Blackboard and ask questions.
 
 **Watch the demo video first:** `TC70045E_Week12_demo.mp4` in the Week 12 folder on Blackboard.
 
@@ -16,7 +17,7 @@ for your **A2 report**.
 | 7 min | Step 0 – start the drone container |
 | 48 min | A1, then your activity (the TODO) and A3 |
 | 8 min | break |
-| 72 min | A2 report sprint |
+| 72 min | exam practice: Week 9–12 practice questions, interactive pages, questions to the lecturer |
 
 ---
 
@@ -78,7 +79,7 @@ Pixhawk 6C.
 
 ---
 
-## Your activity (A2, the TODO) – a pre-flight check that can say no (28 min)
+## Your activity (the TODO) – a pre-flight check that can say no (28 min)
 
 **What you build:** a go / no-go check that stops the mission when something is wrong.
 

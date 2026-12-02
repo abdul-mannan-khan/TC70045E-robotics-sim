@@ -11,7 +11,7 @@ Interface (ROS conventions, body frame FLU: x forward, y left, z up, yaw rate po
   /drone/takeoff  std_srvs/Trigger   arm, climb to 'altitude' (parameter, default 15 m: above the houses and trees), hold position (offboard)
   /drone/land     std_srvs/Trigger   leave offboard and land
   /drone/cmd_vel  geometry_msgs/Twist velocity command; if nothing arrives for 0.5 s the drone holds still
-  /drone/px4/odom nav_msgs/Odometry  the AUTOPILOT's own estimate (EKF2), map frame ENU - compare with /drone/odom
+  /drone/px4/odom nav_msgs/Odometry  the AUTOPILOT's own estimate (EKF2), map frame ENU, with heading - compare with /drone/odom
   /drone/px4/status std_msgs/String  armed / flight mode / altitude
 
 Pipeline:   your node --(ROS 2)--> this bridge --(MAVSDK, MAVLink UDP 14550)--> PX4 --> AirSim
@@ -47,6 +47,7 @@ class Px4Bridge(Node):
         self.offboard = False
         self.pending = None                          # the set-point still on its way to PX4
         self.status = {'armed': False, 'mode': '?', 'alt': 0.0}
+        self.heading = 0.0                           # PX4 heading [deg], 0 = north, clockwise
         self.pub_odom = self.create_publisher(Odometry, '/drone/px4/odom', 10)
         self.pub_status = self.create_publisher(String, '/drone/px4/status', 10)
         self.create_subscription(Twist, '/drone/cmd_vel', self.on_cmd, 10)
@@ -67,7 +68,8 @@ class Px4Bridge(Node):
         async for s in self.drone.core.connection_state():
             if s.is_connected:
                 break
-        for coro in (self.watch_odom(), self.watch_armed(), self.watch_mode(), self.watch_alt()):
+        for coro in (self.watch_odom(), self.watch_armed(), self.watch_mode(), self.watch_alt(),
+                     self.watch_heading()):
             asyncio.ensure_future(coro)
         self.get_logger().info('PX4 connected - services /drone/takeoff and /drone/land are ready')
 
@@ -78,9 +80,15 @@ class Px4Bridge(Node):
             o.header.frame_id, o.child_frame_id = 'map', 'base_link'
             o.pose.pose.position.x, o.pose.pose.position.y = pv.position.east_m, pv.position.north_m
             o.pose.pose.position.z = -pv.position.down_m
+            yaw = math.radians(90.0 - self.heading)      # ENU yaw: 0 = east, anticlockwise (PX4: 0 = north, clockwise)
+            o.pose.pose.orientation.z, o.pose.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
             o.twist.twist.linear.x, o.twist.twist.linear.y = pv.velocity.east_m_s, pv.velocity.north_m_s
             o.twist.twist.linear.z = -pv.velocity.down_m_s
             self.pub_odom.publish(o)
+
+    async def watch_heading(self):
+        async for h in self.drone.telemetry.heading():
+            self.heading = h.heading_deg
 
     async def watch_armed(self):
         async for a in self.drone.telemetry.armed():
