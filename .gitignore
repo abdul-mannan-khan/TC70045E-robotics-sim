@@ -25,3 +25,4 @@ week*/data/
 docker/ollama/
 *.onnx
 yolo11n.pt
+.assistant/

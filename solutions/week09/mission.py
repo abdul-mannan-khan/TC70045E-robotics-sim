@@ -21,6 +21,7 @@ import argparse
 import asyncio
 import math
 import os
+import socket
 import time
 
 import warnings
@@ -49,7 +50,21 @@ def plan(length, width, alt, overlap):
     return pts, footprint, spacing
 
 
+def camera():
+    """The AirSim client for photographs - or None when AirSim is not running (drone-sim start --no-gpu)."""
+    try:
+        socket.create_connection(('127.0.0.1', 41451), timeout=1.0).close()
+    except OSError:
+        print('no AirSim on port 41451 (drone-sim start --no-gpu): flying without photos', flush=True)
+        return None
+    client = airsim.MultirotorClient(ip='127.0.0.1', port=41451)
+    client.confirmConnection()
+    return client
+
+
 def photo(client, folder, n):
+    if client is None:
+        return None
     img, = client.simGetImages([airsim.ImageRequest('down', airsim.ImageType.Scene, False, False)])
     bgr = np.frombuffer(img.image_data_uint8, np.uint8).reshape(img.height, img.width, -1)[:, :, :3]
     path = os.path.join(folder, 'wp%02d.png' % n)
@@ -74,8 +89,7 @@ async def run(a):
     print('plan: footprint %.1f m, row spacing %.1f m, %d waypoints' % (footprint, spacing, len(pts)), flush=True)
     folder = os.path.expanduser('~/survey')
     os.makedirs(folder, exist_ok=True)
-    client = airsim.MultirotorClient(ip='127.0.0.1', port=41451)
-    client.confirmConnection()
+    client = camera()
 
     drone = System()
     await drone.connect(system_address=a.url)
@@ -112,10 +126,11 @@ async def run(a):
         dist += math.hypot(here[0] - last[0], here[1] - last[1])
         last = here
         worst = max(worst, miss)
-        photo(client, folder, i)
-        photos += 1
-        print('waypoint %2d/%d  north %6.1f  east %6.1f  %s (%.2f m)  photo saved'
-              % (i, len(pts), n, e, 'reached' if miss < a.tol else 'MISSED ', miss), flush=True)
+        saved = photo(client, folder, i)
+        photos += saved is not None
+        print('waypoint %2d/%d  north %6.1f  east %6.1f  %s (%.2f m)  %s'
+              % (i, len(pts), n, e, 'reached' if miss < a.tol else 'MISSED ', miss,
+                 'photo saved' if saved else 'no camera'), flush=True)
     miss, here = await goto(drone, 0.0, 0.0, a.alt, a.tol)
     dist += math.hypot(here[0] - last[0], here[1] - last[1])
     await drone.offboard.stop()

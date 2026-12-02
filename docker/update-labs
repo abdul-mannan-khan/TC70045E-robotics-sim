@@ -13,6 +13,7 @@ What it does
 import filecmp
 import os
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -24,6 +25,27 @@ LABS = os.path.join(HOME, 'labs')
 BASE = os.path.join(HOME, '.cache', 'tc70045e', 'labs_base')     # the course version you last received
 RELEASE = '/opt/tc70045e/labs_release'                             # the course version inside this image
 IMAGE_VERSION = '/opt/tc70045e/IMAGE_VERSION'
+# Start-up tools of the images: a newer course version replaces the one in /usr/local/bin (no new image needed)
+TOOLS = {'drone-sim': 'docker/drone/drone-sim', 'carla-sim': 'docker/carla/carla-sim', 'update-labs': 'docker/update-labs'}
+
+
+def update_tools(new):
+    """Install newer versions of the image's start-up tools (drone-sim, carla-sim, update-labs) from the course files."""
+    done = []
+    for tool, rel in TOOLS.items():
+        have, src = os.path.join('/usr/local/bin', tool), os.path.join(new, rel)
+        if tool != 'update-labs' and not os.path.exists(have):
+            continue                                               # this image has no such simulator
+        if not os.path.exists(src) or (os.path.exists(have) and filecmp.cmp(src, have, shallow=False)):
+            continue
+        cmd = ['install', '-m', '755', src, have]
+        if os.geteuid() != 0:
+            cmd = ['sudo', '-n'] + cmd
+        if subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            done.append(tool)
+        else:
+            print('  could not update %s (no sudo) - the old version stays' % tool)
+    return done
 
 
 def files_under(root):
@@ -69,6 +91,7 @@ def main():
                 kept.append(rel)
         shutil.rmtree(BASE)
         shutil.copytree(new, BASE, symlinks=True)
+        tools = update_tools(new)
 
         vf = os.path.join(new, 'docker', 'IMAGE_VERSION')
         need = open(vf).read().strip() if os.path.exists(vf) else ''
@@ -79,6 +102,8 @@ def main():
           % (len(added), (' (new: %s)' % ', '.join(weeks)) if weeks else '', len(updated), len(kept)))
     for rel in kept:
         print('  kept yours: ~/labs/%s   (course version: ~/labs/%s.course_new)' % (rel, rel))
+    if tools:
+        print('Updated the start-up tools: %s' % ', '.join(tools))
     if need > have:
         print('\n*** This week also needs a newer simulator image (you have %s, the course needs %s). ***' % (have, need))
         print('    Save your work in ~/work, then on YOUR computer (not in this desktop) run:')

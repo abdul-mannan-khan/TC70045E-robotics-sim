@@ -1,8 +1,13 @@
 # TC70045E simulation environment - three self-contained images, one per kind of robot.
 #
-#   docker compose up -d ros2                    mobile robot: Gazebo + RViz + ROS 2 (Weeks 1-9, 12). No GPU needed.
-#   docker compose --profile gpu up -d drone     drone: AirSim + PX4 + ROS 2 (Week 11). NVIDIA GPU.
-#   docker compose --profile gpu up -d carla     self-driving car: CARLA + ROS 2 (Week 10). NVIDIA GPU, 8 GB or more.
+#   docker compose up -d ros2                    mobile robot: Gazebo + RViz + ROS 2 (Weeks 1-8). No GPU needed.
+#   docker compose --profile gpu up -d drone     drone: AirSim + PX4 + ROS 2 (Weeks 9, 10, 12). Linux + NVIDIA GPU.
+#   docker compose --profile gpu up -d carla     self-driving car: CARLA + ROS 2 (Week 11). Linux + NVIDIA GPU, 8 GB+.
+#   docker compose --profile nogpu up -d drone-nogpu   drone without a GPU (Windows/macOS): then drone-sim start --no-gpu
+#
+# The drone and CARLA images do NOT work in Docker Desktop on Windows, even with an NVIDIA card: WSL 2 gives containers
+# the GPU for CUDA only, not the Vulkan/OpenGL graphics AirSim and CARLA render with. Use a rented GPU (docs/RUN_ON_VAST.md)
+# or, for the drone, the drone-nogpu service. All images are amd64 (Intel/AMD) only.
 #
 # Then open the browser desktop:  ros2 http://localhost:6080   drone http://localhost:6081   carla http://localhost:6082
 # (desktop password: ubuntu). The course code is inside every image at ~/labs; when you start the containers from
@@ -50,9 +55,28 @@ services:
       - USER=ubuntu
     volumes:
       - ..:/home/ubuntu/labs
+      - ./drone/drone-sim:/usr/local/bin/drone-sim:ro   # the start script from your clone (newer than the image's)
     shm_size: "4gb"
     security_opt: [seccomp=unconfined]
     gpus: all
+    restart: "no"
+
+  drone-nogpu:                             # the drone image without a GPU: PX4's own simulator, no AirSim world/camera
+    profiles: [nogpu]
+    image: abdulmannan617/tc70045e-drone:latest
+    container_name: tc70045e_drone_nogpu
+    ports:
+      - "6081:80"
+      - "14550:14550/udp"
+    environment:
+      - ROS_DOMAIN_ID=11
+      - RESOLUTION=1600x900
+      - USER=ubuntu
+    volumes:
+      - ..:/home/ubuntu/labs
+      - ./drone/drone-sim:/usr/local/bin/drone-sim:ro
+    shm_size: "2gb"
+    security_opt: [seccomp=unconfined]
     restart: "no"
 
   carla:
@@ -68,6 +92,7 @@ services:
       - USER=ubuntu
     volumes:
       - ..:/home/ubuntu/labs
+      - ./carla/carla-sim:/usr/local/bin/carla-sim:ro
     shm_size: "4gb"
     security_opt: [seccomp=unconfined]
     gpus: all

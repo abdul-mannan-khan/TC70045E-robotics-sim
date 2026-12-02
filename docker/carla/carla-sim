@@ -23,8 +23,9 @@ stop() { pkill -f CarlaUE4-Linux-Shipping 2>/dev/null; pkill -f CarlaUE4.sh 2>/d
 status() {
     pgrep -f CarlaUE4-Linux-Shipping >/dev/null && echo "CARLA server  running" || echo "CARLA server  not running"
     port_open 2000 && echo "CARLA API     port 2000 answers" || echo "CARLA API     port 2000 closed"
-    nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader 2>/dev/null | sed 's/^/GPU           /' \
-        || echo "GPU           NOT visible - start the container with --gpus all"
+    if nvidia-smi -L >/dev/null 2>&1; then
+        nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | sed 's/^/GPU           /'
+    else echo "GPU           NOT visible - start the container with --gpus all"; fi
 }
 start() {
     while [ $# -gt 0 ]; do

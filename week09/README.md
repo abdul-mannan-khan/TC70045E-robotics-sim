@@ -21,25 +21,53 @@ below, with the AirSim window (the simulated world) and the terminals side by si
 
 ## Step 0 – Start the drone container (once per session)
 
-The drone simulator needs an **NVIDIA GPU** (6 GB or more). It is a different container from Weeks 1–8:
+The drone container (AirSim + PX4 + ROS 2) is a different container from Weeks 1–8. **AirSim, the 3-D world with the
+cameras, needs Linux and an NVIDIA GPU.** Docker Desktop on Windows cannot show it, even on a laptop with an NVIDIA
+card (Windows gives containers the GPU for computing only, not for 3-D graphics), and Macs have no NVIDIA GPU. Pick
+your route:
 
-* **Your own computer has one** (Linux, NVIDIA driver installed): the first time,
+| Your computer | Route | What works |
+|---|---|---|
+| Linux + NVIDIA GPU (6 GB or more), driver and NVIDIA Container Toolkit installed | **A – on your laptop** | everything |
+| Windows, macOS, or no NVIDIA GPU | **B – rent a GPU** on Vast.ai, about $0.10–0.20 an hour | everything |
+| Windows or an Intel Mac, no money or no internet for B | **C – no GPU** (`drone-sim start --no-gpu`) | flying, the survey, the Week 12 pre-flight check; **no 3-D world, no camera, no fault injection** |
+
+Do the first download **before** class (10.7 GB) – not on the lab Wi-Fi.
+
+* **A – Linux + NVIDIA.** Check once that Docker sees the GPU: `docker run --rm --gpus all ubuntu nvidia-smi` must print
+  it (if not, install the NVIDIA Container Toolkit, [docs/RUN_LOCALLY.md](../docs/RUN_LOCALLY.md)). The **first** time:
   ```bash
   docker run -d --name tc70045e-drone --gpus all -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined \
       -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
   ```
-  (10.7 GB download), afterwards `docker start tc70045e-drone`. Browser: <http://localhost:6081>.
-* **No NVIDIA GPU:** rent one for about $0.10–0.20 an hour – [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md). Still
-  *Loading* after 30 minutes? Destroy it and rent a different machine. **Destroy** it when you finish.
+  Every later session: `docker start tc70045e-drone` (`docker start` only works after this `docker run`).
+  Browser: <http://localhost:6081>, password `ubuntu`.
+* **B – rent a GPU:** [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md), image `abdulmannan617/tc70045e-drone:latest`, 80 GB
+  disk. Still *Loading* after 30 minutes? Destroy it and rent a different machine. **Destroy** it when you finish.
+* **C – no GPU.** The same container without `--gpus all` (the first time; later `docker start tc70045e-drone`):
+  ```bash
+  docker run -d --name tc70045e-drone -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined \
+      -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
+  ```
+  In the desktop start PX4 with its own simulator instead of AirSim: `drone-sim start --no-gpu`. The scripts fly
+  exactly as with AirSim (same autopilot, same MAVLink port), but there is no window with a world, and `mission.py`
+  prints `no camera` instead of saving photos. A1 (camera) needs route A or B; do it with a classmate or watch the
+  demo video.
 
-In the desktop open a terminal, run `update-labs`, and split it into three (T1, T2, T3).
+`docker run --gpus all` says `could not select device driver` or `failed to discover GPU vendor`? Docker sees no
+NVIDIA GPU: use route B or C. `docker start` says `No such container`? Run the `docker run` line first.
 
-> **Drone and CARLA images:** they have no `update-labs` yet. The first time on a new machine, paste this line instead – it installs `update-labs` from GitHub and runs it:
-> ```bash
-> command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
-> ```
+In the desktop open a terminal and get this week's files. The drone image does not have `update-labs` yet, so the
+first time on a new machine paste this line (it installs `update-labs` from GitHub and runs it); afterwards
+`update-labs` is enough:
 
-Check: `ls ~/labs/week09/scripts` lists `01_hello_airsim.py  02_fly_square_mavsdk.py  mission.py`.
+```bash
+command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
+```
+
+Check: `ls ~/labs/week09/scripts` lists `01_hello_airsim.py  02_fly_square_mavsdk.py  mission.py`. (If it lists
+`drive_loop.py` instead, `update-labs` has not run: those are files from an older version of the course.) Split the
+terminal into three (T1, T2, T3).
 
 **Start the simulator (T1):**
 

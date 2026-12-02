@@ -33,6 +33,12 @@ Exactly as in Week 9 ([week09/README.md](../week09/README.md#step-0--start-the-d
 
 Check: `ls ~/labs/week12/scripts` lists `preflight.py`.
 
+**No NVIDIA GPU (route C in Week 9):** start with `drone-sim start --no-gpu` instead of `--world mountains`. A1 and your
+activity (`preflight.py`) work unchanged – measured 2 Dec 2026: link 49.3 per s, GO for the small survey, NO-GO on the
+battery line for 1 × 1 km, as with AirSim. A3 (`inject_fault.py`) does **not** work there: PX4's own simulator does not
+support failure injection (`FailureError: TIMEOUT`); do A3 on a rented GPU or with a classmate. If you tried it,
+run `drone-sim start --no-gpu` again before the next flight (the autopilot may refuse to arm until restarted).
+
 ## Hardware in the loop (the lecturer demo)
 
 How the Pixhawk 6C, the Jetson and the GPU computer are connected, set up and tested:

@@ -7,3 +7,4 @@ docker/bags
 docker/maps
 **/*.mcap
 **/*.db3
+.assistant

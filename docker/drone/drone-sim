@@ -2,6 +2,7 @@
 # drone-sim - start/stop the TC70045E drone simulation (AirSim + PX4) inside the drone container.
 #
 #   drone-sim start [--world blocks|neighborhood|mountains] [--mode sitl|hil] [--headless]
+#   drone-sim start --no-gpu  no NVIDIA GPU (Windows/macOS laptop): PX4's own simulator, no AirSim world or camera
 #   drone-sim status          what is running, and which ports answer
 #   drone-sim stop            stop AirSim, PX4 and the HIL relay
 #
@@ -10,12 +11,16 @@
 #                        AirSim either directly (--serial /dev/ttyACM0, Pixhawk plugged into this computer) or
 #                        through the Jetson relay (default: listen on TCP 4570 for the Jetson, see docs/HIL_JETSON_PIXHAWK.md).
 # --headless             no simulator window (camera images still work); use it when nobody watches the desktop.
+# --no-gpu               PX4 flies in its built-in simulator (SIH) instead of AirSim: runs on any laptop, same MAVLink
+#                        port 14550, so MAVSDK scripts, preflight.py and inject_fault.py work unchanged. No 3-D world
+#                        and no camera: photos are skipped. With ROS 2 (Week 10), relay the autopilot's estimate:
+#                        ros2 run topic_tools relay /drone/px4/odom /drone/odom
 #
 # Ports: 41451 AirSim API (Python/ROS 2 bridge) - 14550 PX4 ground-station link, used by MAVSDK (and QGroundControl)
 #        14540/14580 are AirSim's own link to PX4 - do not use them.
 set -u
 [ "$(id -u)" = 0 ] || exec sudo -E "$0" "$@"          # needs root for /dev/ttyPX4; the simulator itself runs as uid 1000
-WORLD=blocks; MODE=sitl; HEADLESS=0; SERIAL=""; RELAY_PORT=4570
+WORLD=blocks; MODE=sitl; HEADLESS=0; NOGPU=0; SERIAL=""; RELAY_PORT=4570
 SIM_USER=$(id -nu 1000 2>/dev/null || echo ubuntu)
 LOG=/tmp/drone-sim; mkdir -p "$LOG"; chmod 1777 "$LOG"     # the simulator writes here as the desktop user
 
@@ -35,7 +40,7 @@ as_user() {   # run a command as the desktop user (Unreal refuses to run as root
 
 stop() {
     pkill -f '/opt/AirSim/.*/Binaries/Linux/' 2>/dev/null; pkill -f '/opt/AirSim/.*LinuxNoEditor/.*\.sh' 2>/dev/null
-    pkill -x px4 2>/dev/null; pkill -f 'socat.*ttyPX4' 2>/dev/null
+    pkill -x px4 2>/dev/null; pkill -f 'bin/px4 ' 2>/dev/null; pkill -f 'socat.*ttyPX4' 2>/dev/null
     for i in $(seq 1 15); do                         # wait until they have really gone, then insist
         pgrep -f '/opt/AirSim/.*/Binaries/Linux/' >/dev/null || pgrep -x px4 >/dev/null || break; sleep 1; done
     pkill -9 -f '/opt/AirSim/.*/Binaries/Linux/' 2>/dev/null; pkill -9 -x px4 2>/dev/null
@@ -44,11 +49,14 @@ stop() {
 
 status() {
     pgrep -f '/opt/AirSim/.*/Binaries/Linux/' >/dev/null && echo "AirSim        running" || echo "AirSim        not running"
-    pgrep -x px4 >/dev/null && echo "PX4 SITL      running" || echo "PX4 SITL      not running (normal in HIL mode)"
+    if pgrep -f 'bin/px4 ' >/dev/null || pgrep -x px4 >/dev/null; then
+        grep -q 'SIH simulator' "$LOG/px4.log" 2>/dev/null && echo "PX4 SITL      running (--no-gpu: PX4's own simulator, no AirSim)" || echo "PX4 SITL      running"
+    else echo "PX4 SITL      not running (normal in HIL mode)"; fi
     port_open 41451 && echo "AirSim API    port 41451 answers" || echo "AirSim API    port 41451 closed"
     pgrep -f 'socat.*ttyPX4' >/dev/null && echo "HIL relay     running ($(ls -l /dev/ttyPX4 2>/dev/null | awk '{print $NF}'))"
-    nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader 2>/dev/null | sed 's/^/GPU           /' \
-        || echo "GPU           NOT visible - start the container with --gpus all"
+    if nvidia-smi -L >/dev/null 2>&1; then
+        nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | sed 's/^/GPU           /'
+    else echo "GPU           NOT visible (fine with --no-gpu; AirSim needs --gpus all on Linux + NVIDIA)"; fi
 }
 
 start() {
@@ -57,13 +65,27 @@ start() {
             --world) WORLD=$2; shift ;;
             --mode) MODE=$2; shift ;;
             --headless) HEADLESS=1 ;;
+            --no-gpu) NOGPU=1 ;;
             --serial) SERIAL=$2; shift ;;
             --relay-port) RELAY_PORT=$2; shift ;;
             *) echo "unknown option $1"; exit 2 ;;
         esac; shift
     done
     local exe; exe=$(world_cmd "$WORLD") || exit 2
-    nvidia-smi -L >/dev/null 2>&1 || { echo "No NVIDIA GPU in this container. AirSim needs one: docker run --gpus all ..."; exit 1; }
+    local b=/opt/PX4-Autopilot/build/px4_sitl_default
+    if [ "$NOGPU" = 1 ]; then          # PX4 software-in-the-loop with its built-in physics (SIH): no GPU, no AirSim
+        [ "$MODE" = sitl ] || { echo "--no-gpu works with --mode sitl only"; exit 2; }
+        stop >/dev/null
+        echo "starting PX4 with its own simulator (no GPU, no AirSim world, no camera)"
+        as_user "rm -rf /tmp/px4_0 && mkdir -p /tmp/px4_0 && cd /tmp/px4_0 && PX4_SYS_AUTOSTART=10040 PX4_SIM_MODEL=sihsim_quadx \
+                 nohup $b/bin/px4 -i 0 -d $b/etc > $LOG/px4.log 2>&1 &" < /dev/null > /dev/null 2>&1
+        for i in $(seq 1 60); do grep -q 'Ready for takeoff' "$LOG/px4.log" 2>/dev/null && break; sleep 2; done
+        grep -q 'Ready for takeoff' "$LOG/px4.log" && echo "PX4 SITL is ready for take-off (MAVSDK: udpin://0.0.0.0:14550) - no AirSim: photos are skipped" \
+            || { echo "PX4 did not become ready - see $LOG/px4.log"; tail -5 "$LOG/px4.log"; exit 1; }
+        return
+    fi
+    nvidia-smi -L >/dev/null 2>&1 || { echo "No NVIDIA GPU in this container. AirSim needs one (Linux + NVIDIA, or a rented GPU: docs/RUN_ON_VAST.md)."
+                                       echo "Without a GPU:  drone-sim start --no-gpu   (PX4's own simulator: flying, no AirSim world or camera)"; exit 1; }
     stop >/dev/null
 
     # A closed connection keeps the AirSim<->PX4 port (4560) busy for up to a minute; AirSim aborts if it starts too soon.
@@ -101,7 +123,6 @@ start() {
 
     # 3. PX4 SITL (only in sitl mode; in hil mode the Pixhawk is the autopilot)
     if [ "$MODE" = sitl ]; then
-        local b=/opt/PX4-Autopilot/build/px4_sitl_default
         as_user "mkdir -p /tmp/px4_0 && cd /tmp/px4_0 && PX4_SYS_AUTOSTART=10016 PX4_SIM_MODEL=none_iris \
                  nohup $b/bin/px4 -i 0 -d $b/etc > $LOG/px4.log 2>&1 &" < /dev/null > /dev/null 2>&1
         for i in $(seq 1 60); do grep -q 'Ready for takeoff' "$LOG/px4.log" 2>/dev/null && break; sleep 2; done
@@ -114,5 +135,5 @@ case "${1:-}" in
     start) shift; start "$@" ;;
     stop) stop ;;
     status) status ;;
-    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -16,7 +16,8 @@ without the physical robot.
 | Depth and LiDAR characterisation in a range-test world | 7, 8 |
 | SLAM Toolbox / Cartographer, AMCL and Nav2, RTAB-Map, point clouds, Octomap | 9, 10 |
 | OpenCV and object detection on the simulated camera, a local language-model command layer | 11 |
-| Two robots in one world (namespaces, DDS), PX4 SITL drone flown from Python with MAVSDK | 12 |
+| Drone: AirSim + PX4 + ROS 2 – a separate image, `tc70045e-drone` (Linux + NVIDIA GPU, or `--no-gpu` without the 3-D world) | 9, 10, 12 |
+| Self-driving car: CARLA + ROS 2 – a separate image, `tc70045e-carla` (Linux + NVIDIA GPU 8 GB+, or a rented GPU) | 11 |
 
 > **Status.** The image packages, the simulator and every laboratory command in the twelve lectures were run on a clean
 > ROS 2 Humble container (Ubuntu 22.04) in September 2026 – see `../VERIFICATION.md` for exactly what was tested.
@@ -30,7 +31,7 @@ without the physical robot.
 | Platform | Install | Notes |
 |---|---|---|
 | Windows 10/11 | Docker Desktop + WSL 2 backend | In Docker Desktop: Settings → Resources → at least 4 CPUs, 8 GB RAM, 40 GB disk |
-| macOS (Intel or Apple silicon) | Docker Desktop | Apple silicon works: the images are multi-architecture; Gazebo runs on the CPU and is slower |
+| macOS (Intel or Apple silicon) | Docker Desktop | The images are amd64 (Intel/AMD) only. On Apple silicon Docker Desktop runs them through emulation (Rosetta): the mobile-robot image works but is slow; for the drone and car use a rented GPU |
 | Linux | Docker Engine + `docker compose` plugin | Add yourself to the `docker` group, then log out and back in |
 
 ```bash
@@ -64,8 +65,8 @@ Stop everything with `docker compose down` (your files are kept on your laptop).
   builds the simulator package **`tc70045e_sim`** into `/opt/tc70045e_ws`.
 * `tc70045e_sim/` – the simulated lab robot (source, launch files, worlds and configuration). Read its Python nodes:
   they are short and documented, and knowing what the simulator models – and what it leaves out – is part of the module.
-* `docker-compose.yml` – services **ros2** (the desktop; port 6080 for the browser, 5901 for a VNC client) and **px4**
-  (PX4 SITL, headless, for Week 12).
+* `docker-compose.yml` – services **ros2** (the mobile-robot desktop, port 6080), **drone** (AirSim + PX4, port 6081,
+  profile `gpu`), **drone-nogpu** (the drone image without a GPU, profile `nogpu`) and **carla** (port 6082, profile `gpu`).
 * Folders mounted into the container:
 
 | On your laptop | In the container | Use |
@@ -112,42 +113,33 @@ ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ enable_gyro:=true
 The device is deliberately NOT in the main compose file: on Windows and macOS a `/dev/bus/usb` entry makes
 `docker compose up` fail before the container starts.
 
-## 6. Drone simulation (Week 12)
+## 6. Drone and self-driving car (Weeks 9–12)
 
-```bash
-docker compose up -d px4                     # PX4 SITL + Gazebo, headless
-docker compose logs px4 | tail               # wait for "Ready for takeoff!"
+These are two more images, with Unreal Engine simulators: `abdulmannan617/tc70045e-drone:latest` (AirSim + PX4 v1.14.3
+SITL + ROS 2, Weeks 9, 10, 12) and `abdulmannan617/tc70045e-carla:latest` (CARLA 0.9.15 + ROS 2, Week 11). Each week's
+README, Step 0, has the exact commands. In short:
 
-# in the ros2 desktop terminal - MAVSDK, not MAVROS (see the note below):
-python3 - <<'PY'
-import asyncio
-from mavsdk import System
+| Your computer | Drone (Weeks 9, 10, 12) | Car (Week 11) |
+|---|---|---|
+| Linux + NVIDIA GPU, NVIDIA Container Toolkit | `docker compose --profile gpu up -d drone` | `docker compose --profile gpu up -d carla` (8 GB GPU+) |
+| Windows (even with an NVIDIA card), macOS, no GPU | rented GPU ([../docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md)), or `docker compose --profile nogpu up -d drone-nogpu` + `drone-sim start --no-gpu` | rented GPU only |
 
-async def main():
-    drone = System()
-    await drone.connect(system_address="udpin://0.0.0.0:14540")   # udp:// is deprecated
-    async for s in drone.core.connection_state():
-        if s.is_connected:
-            print("connected"); break
-    async for b in drone.telemetry.battery():
-        print("battery %.2f V" % b.voltage_v); break
+**Why not Windows with an NVIDIA card?** Docker Desktop runs containers in WSL 2, which passes the GPU through for CUDA
+(computing) only. AirSim and CARLA render 3-D graphics with Vulkan/OpenGL, and WSL 2 gives containers no NVIDIA
+Vulkan/OpenGL driver – the simulators fail to start or render nothing. This is a limitation of WSL 2, not of the images.
 
-asyncio.run(main())
-PY
-```
-
-Then run `~/labs/week12/scripts/px4_square.py`: arm, take off, fly a 2 m square in offboard mode, land.
+**`drone-sim start --no-gpu`** runs PX4 with its own built-in simulator (SIH) instead of AirSim: the same autopilot on
+the same MAVLink port (UDP 14550), so the MAVSDK scripts, `mission.py`, `preflight.py` and `inject_fault.py` work
+unchanged – but there is no 3-D world and no camera (`mission.py` prints `no camera`). For the Week 10 ROS 2 bridges,
+relay the autopilot's estimate as the odometry: `ros2 run topic_tools relay /drone/px4/odom /drone/odom`.
 
 > **Why MAVSDK and not MAVROS?** There is no `ros-humble-mavros` binary package - verified against packages.ros.org
 > (jammy lists only Iron and Rolling), and installing it would break the image build. MAVSDK-Python installs with pip,
 > does not depend on the ROS release, and speaks MAVLink to PX4 directly. The kit pins `mavsdk<4`, because release 4.0
 > moved the documented gRPC API to a separate package, `mavsdk-grpc`. If you want autopilot data as ROS 2 *topics*,
 > the supported modern route is uXRCE-DDS, not MAVROS.
->
-> Run the MAVSDK code **in the ros2 container**, not in the px4 one. The PX4 image is built on Ubuntu 24.04, where
-> `pip3 install` refuses to touch the system Python (PEP 668, "externally-managed-environment") - verified.
 
-Use QGroundControl on your laptop (connect to UDP 14550) if you prefer a GUI to code.
+Use QGroundControl on your laptop (connect to UDP 14550) if you want a map of the drone.
 
 ## 7. Troubleshooting
 
@@ -163,7 +155,9 @@ Use QGroundControl on your laptop (connect to UDP 14550) if you prefer a GUI to 
 | `realsense2_camera` finds no device | USB pass-through (Windows/macOS) | Use the simulated camera, or a Linux machine |
 | Camera topics appear as `/camera/camera/...` with a real D455 | RealSense driver 4.55+ nests the node in a namespace | Add `camera_namespace:=/` to `rs_launch.py`, as above |
 | `ros2 run pcl_ros filter_voxel_grid_node` – "executable not found" | Humble's `pcl_ros` ships no filter nodes | Use the NumPy filter node from Week 10 |
-| Out of disk space | Images and bags are large | `docker system prune -a`, and keep bags in `docker/bags/` |
+| Out of disk space | Images and bags are large (unpacked: mobile robot about 15 GB, drone and car about 40 GB each) | `docker system prune -a`, and keep bags in `docker/bags/` |
+| `docker run --gpus all …`: `could not select device driver` / `failed to discover GPU vendor` | Docker sees no NVIDIA GPU (Windows/macOS, or no NVIDIA Container Toolkit on Linux) | Drone: leave out `--gpus all` and use `drone-sim start --no-gpu`, or rent a GPU; car: rent a GPU |
+| `docker start tc70045e-drone`: `No such container` | The container was never created | Run the week's `docker run …` line once first (Step 0 of the week's README) |
 | Permission errors on files in `workspace/` | Container user id differs from yours | `sudo chown -R $(id -u):$(id -g) workspace` on Linux |
 
 ## 8. Academic use

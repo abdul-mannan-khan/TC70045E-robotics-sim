@@ -10,6 +10,10 @@ else is installed on your computer.
 | `abdulmannan617/tc70045e-carla:latest` | self-driving car: CARLA + ROS 2 (Week 11) | Linux + NVIDIA GPU (8 GB+), 80 GB disk | 10.8 GB (7 GB if you already have the mobile-robot image) |
 
 No NVIDIA GPU, or Windows/macOS for the drone and car? Use a rented GPU computer: [RUN_ON_VAST.md](RUN_ON_VAST.md).
+**Windows with an NVIDIA card is not enough:** Docker Desktop (WSL 2) passes the GPU to containers for CUDA only, not
+for the Vulkan/OpenGL graphics that AirSim and CARLA need. For the drone there is also a no-GPU mode – start the drone
+container without `--gpus all` and run `drone-sim start --no-gpu` (PX4's own simulator: flying, no 3-D world, no
+camera). All images are amd64 (Intel/AMD); on Apple silicon they run slowly through emulation.
 (The drone and car images share their lower layers with the mobile-robot image, so they download faster once
 you have it.)
 

@@ -19,25 +19,43 @@ collision is near.
 
 ## Step 0 – Start the CARLA container (once per session)
 
-CARLA needs an **NVIDIA GPU with 8 GB or more**. It is a third container:
+CARLA is a third container. **It needs Linux and an NVIDIA GPU with 8 GB or more.** Docker Desktop on Windows cannot
+run it, even on a laptop with an NVIDIA card (Windows gives containers the GPU for computing only, not the Vulkan
+graphics CARLA renders with), and Macs have no NVIDIA GPU. There is no no-GPU version of this week.
 
-* **Your own computer has one** (Linux, NVIDIA driver installed): the first time,
+| Your computer | Route |
+|---|---|
+| Linux + NVIDIA GPU with 8 GB or more, driver and NVIDIA Container Toolkit installed | **A – on your laptop** |
+| anything else (most laptops) | **B – rent a GPU** on Vast.ai: about $0.10–0.20 an hour, a three-hour lab well under $1 |
+
+Do the first download **before** class (10.8 GB) – not on the lab Wi-Fi.
+
+* **A – Linux + NVIDIA (8 GB+).** Check once: `docker run --rm --gpus all ubuntu nvidia-smi` must print your GPU. The
+  **first** time:
   ```bash
   docker run -d --name tc70045e-carla --gpus all -p 6082:80 --shm-size 4g --security-opt seccomp=unconfined \
       -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-carla:latest
   ```
-  afterwards `docker start tc70045e-carla`. Browser: <http://localhost:6082>.
-* **No NVIDIA GPU:** rent one – [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md) (image `abdulmannan617/tc70045e-carla:latest`,
-  80 GB disk; 12 GB of GPU memory is comfortable). **Destroy** it when you finish.
+  Every later session: `docker start tc70045e-carla` (it only works after this `docker run`). Browser:
+  <http://localhost:6082>, password `ubuntu`.
+* **B – rent a GPU:** [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md), image `abdulmannan617/tc70045e-carla:latest`, 80 GB
+  disk, 12 GB of GPU memory is comfortable. Rent it before class: the first start downloads the image (10–30 min).
+  **Destroy** it when you finish.
 
-In the desktop open a terminal, run `update-labs`, and split it into three (T1, T2, T3).
+`docker run --gpus all` says `could not select device driver` or `failed to discover GPU vendor`? Docker sees no
+NVIDIA GPU: use route B.
 
-> **Drone and CARLA images:** they have no `update-labs` yet. The first time on a new machine, paste this line instead – it installs `update-labs` from GitHub and runs it:
-> ```bash
-> command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
-> ```
+In the desktop open a terminal and get this week's files. The CARLA image does not have `update-labs` yet, so the first
+time on a new machine paste this line (it installs `update-labs` from GitHub and runs it); afterwards `update-labs` is
+enough:
+
+```bash
+command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
+```
 
 Check: `ls ~/labs/week11/scripts` lists `01_hello_carla.py  02_cruise_control_api.py  03_cruise_control_ros2.py  acc.py  carla.rviz`.
+(If it lists `colour_tracker.py` instead, `update-labs` has not run: those are files from an older version of the
+course.) Split the terminal into three (T1, T2, T3).
 
 **Start the simulator (T1):** `carla-sim start --town Town04`, then `carla-sim status`. The CARLA server has no
 window: you watch through your script's camera window (`--show`) or RViz. Always connect to `127.0.0.1`, never
