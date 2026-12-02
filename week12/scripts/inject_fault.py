@@ -14,7 +14,7 @@ import asyncio
 import warnings
 warnings.filterwarnings('ignore', category=FutureWarning)
 from mavsdk import System  # noqa: E402
-from mavsdk.failure import FailureType, FailureUnit  # noqa: E402
+from mavsdk.failure import FailureError, FailureType, FailureUnit  # noqa: E402
 from mavsdk.param import ParamError  # noqa: E402
 
 SENSORS = {'gps': FailureUnit.SENSOR_GPS, 'gyro': FailureUnit.SENSOR_GYRO, 'accel': FailureUnit.SENSOR_ACCEL,
@@ -37,7 +37,10 @@ async def run(a):
     async for s in drone.core.connection_state():
         if s.is_connected:
             break
-    if not await failure_injection_enabled(drone):
+    restart = ('drone-sim stop, then drone-sim start --world mountains: a restart also brings every sensor back')
+    # --type ok undoes an earlier fault: failure injection is already on then, and PX4 often ignores parameter requests
+    # while a sensor is failed - so go straight to the injection.
+    if a.type != 'ok' and not await failure_injection_enabled(drone):
         for attempt in range(1, 6):       # a busy simulator sometimes misses parameter requests: try again
             try:
                 await drone.param.set_param_int('SYS_FAILURE_EN', 1)
@@ -47,8 +50,11 @@ async def run(a):
                 await asyncio.sleep(3)
         else:
             raise SystemExit('could not enable failure injection - run this script again; is PX4 running? '
-                             '(drone-sim status)')
-    await drone.failure.inject(SENSORS[a.sensor], TYPES[a.type], 0)
+                             '(drone-sim status). If it keeps failing: ' + restart)
+    try:
+        await drone.failure.inject(SENSORS[a.sensor], TYPES[a.type], 0)
+    except FailureError as e:
+        raise SystemExit('PX4 did not answer the failure-injection request (%s). %s.' % (e._result.result, restart))
     print('injected: %s %s (PX4 failure injection, simulation only)' % (a.sensor, a.type), flush=True)
 
 
