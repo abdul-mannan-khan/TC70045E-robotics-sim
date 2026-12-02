@@ -77,15 +77,25 @@ echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
 
 ## Install your AI coding assistant (on your laptop)
 
+Pick **one**:
+
 ```bash
-# macOS / Linux / WSL
+# Claude Code – macOS / Linux / WSL, then Windows PowerShell   (https://code.claude.com/docs/en/setup)
 curl -fsSL https://claude.ai/install.sh | bash
-
-# Windows PowerShell
 irm https://claude.ai/install.ps1 | iex
-
 claude --version     # checkpoint
 claude doctor        # if anything is wrong
+
+# Gemini CLI (needs Node.js), then run: gemini   (https://geminicli.com/docs/get-started/installation/)
+npm install -g @google/gemini-cli
+gemini --version     # checkpoint
+
+# Codex CLI (needs Node.js), then run: codex     (https://developers.openai.com/codex/cli)
+npm install -g @openai/codex
+codex --version      # checkpoint
+
+# DeepSeek: no official command-line tool - use its web chat, or its API key
+# (https://api-docs.deepseek.com/) inside one of the tools above
 ```
 
 ## First run
