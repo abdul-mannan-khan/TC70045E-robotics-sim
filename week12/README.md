@@ -24,7 +24,7 @@ through the practice questions and the interactive practice pages on Blackboard 
 ## Step 0 – Start the drone container (once per session)
 
 Exactly as in Week 9 ([week09/README.md](../week09/README.md#step-0--start-the-drone-container-once-per-session)):
-`docker start tc70045e-drone` (or a rented GPU, [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md)), open the desktop,
+route A, B or C. `docker start tc70045e-drone` only works after the first `docker run` line of Week 9 Step 0. Open the desktop,
 `update-labs`, split the terminal into three (T1, T2, T3).
 
 > **Drone and CARLA images:** they have no `update-labs` yet. The first time on a new machine, paste this line instead – it installs `update-labs` from GitHub and runs it:
