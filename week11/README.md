@@ -172,6 +172,7 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| CARLA camera window (`--show`) or RViz image stays black, or `carla-sim start` says the GPU's GRAPHICS driver is not in this container | the host passes the NVIDIA GPU to Docker for computing only. On the **host** (lab PC: ask IT, needs sudo): `sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo systemctl restart docker`, then `docker start tc70045e-carla`. Check: `docker exec tc70045e-carla ldconfig -p \| grep libGLX_nvidia` prints a line; `carla-sim status` shows `GPU graphics  NVIDIA driver present` |
 | `time-out of 30000ms while waiting for the simulator` | CARLA is still starting (up to a minute): `carla-sim status`; connect to `127.0.0.1`, not `localhost` |
 | After a script crashed, the next one hangs at the start | the crashed script may have left CARLA in synchronous mode (waiting for ticks): `carla-sim stop`, `carla-sim start --town Town04` |
 | `--show` window black | the first frames take a few seconds; no GPU in the container: `nvidia-smi` must list it |

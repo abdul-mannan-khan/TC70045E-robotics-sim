@@ -191,6 +191,7 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| AirSim window is **black** (no town, no drone), or `drone-sim start` says the GPU's GRAPHICS driver is not in this container | the host passes the NVIDIA GPU to Docker for computing only. On the **host** (lab PC: ask IT, needs sudo): `sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo systemctl restart docker`, then `docker start tc70045e-drone`. Check: `docker exec tc70045e-drone ldconfig -p \| grep libGLX_nvidia` prints a line; `drone-sim status` shows `GPU graphics  NVIDIA driver present` |
 | `waiting for the autopilot on udpin://0.0.0.0:14550` for more than a minute | PX4 is not running or not ready: `drone-sim status`; if needed `drone-sim stop`, `drone-sim start --world mountains` (or `neighborhood` for A1, A2) |
 | `offboard failed: …` | the drone was not airborne yet or PX4 rejected the mode: land (`drone-sim stop` / `start`) and run again |
 | `drone-sim start`: "waiting for the previous simulation to release port 4560" | normal after a stop: it waits up to 90 s |

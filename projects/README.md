@@ -39,10 +39,10 @@ given first come, first served, one student each.
 **Tested:** every package was run on the course containers on 15 Oct 2026 – both runs of every part, and the three
 robot-to-drone hand-overs end to end. The "you should see" outputs in each README are from those runs.
 
-## Using AI coding assistant (the AI assistant from Week 1)
+## Using your AI coding assistant (from Week 1)
 
 Use it the way Week 1 taught: **ask → review → run → verify → declare**. Each run saves the programs it ran in its
-`run_NN_…` folder – ask AI coding assistant to explain them, or what a setting does, or why your result came out as it did, and
+`run_NN_…` folder – ask your AI coding assistant to explain them, or what a setting does, or why your result came out as it did, and
 check its answer against your own runs. Every number in your report must come from your own `results.csv`; end each
 report with the AI-use declaration (it is in the template).
 

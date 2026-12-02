@@ -13,6 +13,18 @@
 set -u
 TOWN=Town04; QUALITY=Low; LOG=/tmp/carla-sim; mkdir -p "$LOG"; chmod 1777 "$LOG"
 SIM_USER=$(id -nu 1000 2>/dev/null || echo ubuntu)
+gfx_ok() { ldconfig -p 2>/dev/null | grep -q 'libGLX_nvidia.so.0'; }   # NVIDIA graphics (Vulkan/OpenGL) driver passed in?
+gfx_help() {
+    if uname -r | grep -qi microsoft; then           # Docker Desktop on Windows: the container runs in WSL 2
+        echo "This container runs in Docker Desktop on WINDOWS (WSL 2). Windows passes the NVIDIA GPU into Linux containers"
+        echo "for computing (CUDA) only, not for graphics, so CARLA cannot draw its world here - even with an NVIDIA card,"
+        echo "and although the container itself is Linux. Nothing to fix on your laptop: rent a GPU on Vast (docs/RUN_ON_VAST.md) or pair with a classmate on Linux."; return; fi
+    echo "The NVIDIA GPU is visible for computing, but its GRAPHICS driver is not in this container, so the simulator"
+    echo "would draw a black window (no world, no vehicle). Fix it once on the HOST computer (not in this desktop):"
+    echo "    sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml"
+    echo "    sudo systemctl restart docker      # then: docker start <container> and try again"
+    echo "Check on the host: docker exec <container> ldconfig -p | grep libGLX_nvidia  must print a line."
+    echo "Still nothing? Copy your work out, then docker rm the container and create it again with the docker run line."; }
 port_open() { (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null; }
 SIM_HOME=$(getent passwd "$SIM_USER" | cut -d: -f6)
 as_user() {   # run a command as the desktop user (Unreal refuses to run as root), with that user's home
@@ -25,6 +37,7 @@ status() {
     port_open 2000 && echo "CARLA API     port 2000 answers" || echo "CARLA API     port 2000 closed"
     if nvidia-smi -L >/dev/null 2>&1; then
         nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | sed 's/^/GPU           /'
+        gfx_ok && echo "GPU graphics  NVIDIA driver present" || echo "GPU graphics  MISSING - CARLA would render nothing: carla-sim start prints the fix"
     else echo "GPU           NOT visible - start the container with --gpus all"; fi
 }
 start() {
@@ -32,6 +45,7 @@ start() {
         case "$1" in --town) TOWN=$2; shift ;; --quality) QUALITY=$2; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
     done
     nvidia-smi -L >/dev/null 2>&1 || { echo "No NVIDIA GPU in this container. CARLA needs one: docker run --gpus all ..."; exit 1; }
+    gfx_ok || { gfx_help | sed 's/<container>/tc70045e-carla/g'; exit 1; }
     stop >/dev/null
     echo "starting CARLA 0.9.15 (quality $QUALITY) - the first start takes 30-90 s"
     # The town is given on the command line (and loaded below if the server still came up in its default town).

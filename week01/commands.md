@@ -1,6 +1,6 @@
 # Week 01 – commands and code from the lecture, in order
 
-Generated from the lecture (Week 1: Your Robotics Workstation – Linux, Docker, ROS 2 and AI assistant – TC70045E) by `tools/extract_commands.py`. Run the commands in the module's
+Generated from the lecture (Week 1: Your Robotics Workstation – Linux, Docker, ROS 2 and Your AI Coding Assistant – TC70045E) by `tools/extract_commands.py`. Run the commands in the module's
 Docker container (`~/labs` is this repository; keep your own files in `~/work`). Longer programs are in `scripts/` – the lecture shows
 the key parts. Output blocks (what you should see) are included so you can compare.
 
@@ -75,17 +75,17 @@ sudo apt update && sudo apt install ros-humble-desktop ros-dev-tools
 echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
 ```
 
-## Install AI coding assistant (on your laptop)
+## Install your AI coding assistant (on your laptop)
 
 ```bash
 # macOS / Linux / WSL
-curl -fsSL [link removed] | bash
+curl -fsSL https://claude.ai/install.sh | bash
 
 # Windows PowerShell
-irm [link removed] | iex
+irm https://claude.ai/install.ps1 | iex
 
-assistant --version     # checkpoint
-assistant doctor        # if anything is wrong
+claude --version     # checkpoint
+claude doctor        # if anything is wrong
 ```
 
 ## First run

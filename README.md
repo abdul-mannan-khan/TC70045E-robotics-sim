@@ -57,7 +57,7 @@ the simulation to real hardware and to the module's learning outcomes.
 
 | Week | Lecture | Simulator | Activity file → solution | Theory section |
 |---|---|---|---|---|
-| [1](week01/) | Your robotics workstation: Linux, Docker, ROS 2 and AI assistant | container | `go_to_goal.py` → drive the turtle to clicked goals | – |
+| [1](week01/) | Your robotics workstation: Linux, Docker, ROS 2 and your AI coding assistant | container | `go_to_goal.py` → drive the turtle to clicked goals | – |
 | [2](week02/) | ROS 2 as Lego: building a robot from bricks | Gazebo + RViz | `my_brick.py` → wall follower | – |
 | [3](week03/) | The navigation brick: from a map to autonomous delivery (Nav2) | Gazebo + RViz | `patrol.py` → security patrol through both rooms | the motors, drivers and encoders behind `cmd_vel`; the electronics of a mobile robot |
 | [4](week04/) | Add a sensor, upgrade the SLAM: LiDAR + Intel RealSense D455 | Gazebo + RViz | SLAM launch → RTAB-Map with LiDAR + RGB-D, scored against the true map | how stereo depth works; the D455's interfaces |

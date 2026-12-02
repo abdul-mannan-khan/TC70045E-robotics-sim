@@ -32,6 +32,18 @@ world_cmd() {
         *) echo "unknown world '$1' (blocks, neighborhood, mountains)" >&2; exit 2 ;;
     esac
 }
+gfx_ok() { ldconfig -p 2>/dev/null | grep -q 'libGLX_nvidia.so.0'; }   # NVIDIA graphics (Vulkan/OpenGL) driver passed in?
+gfx_help() {
+    if uname -r | grep -qi microsoft; then           # Docker Desktop on Windows: the container runs in WSL 2
+        echo "This container runs in Docker Desktop on WINDOWS (WSL 2). Windows passes the NVIDIA GPU into Linux containers"
+        echo "for computing (CUDA) only, not for graphics, so AirSim cannot draw its world here - even with an NVIDIA card,"
+        echo "and although the container itself is Linux. Nothing to fix on your laptop: rent a GPU on Vast (docs/RUN_ON_VAST.md) or fly without the 3-D world: drone-sim start --no-gpu."; return; fi
+    echo "The NVIDIA GPU is visible for computing, but its GRAPHICS driver is not in this container, so the simulator"
+    echo "would draw a black window (no world, no vehicle). Fix it once on the HOST computer (not in this desktop):"
+    echo "    sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml"
+    echo "    sudo systemctl restart docker      # then: docker start <container> and try again"
+    echo "Check on the host: docker exec <container> ldconfig -p | grep libGLX_nvidia  must print a line."
+    echo "Still nothing? Copy your work out, then docker rm the container and create it again with the docker run line."; }
 port_open() { (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null; }
 SIM_HOME=$(getent passwd "$SIM_USER" | cut -d: -f6)
 as_user() {   # run a command as the desktop user (Unreal refuses to run as root), with that user's home
@@ -56,6 +68,7 @@ status() {
     pgrep -f 'socat.*ttyPX4' >/dev/null && echo "HIL relay     running ($(ls -l /dev/ttyPX4 2>/dev/null | awk '{print $NF}'))"
     if nvidia-smi -L >/dev/null 2>&1; then
         nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | sed 's/^/GPU           /'
+        gfx_ok && echo "GPU graphics  NVIDIA driver present" || echo "GPU graphics  MISSING - AirSim would show a black window: drone-sim start prints the fix"
     else echo "GPU           NOT visible (fine with --no-gpu; AirSim needs --gpus all on Linux + NVIDIA)"; fi
 }
 
@@ -86,6 +99,8 @@ start() {
     fi
     nvidia-smi -L >/dev/null 2>&1 || { echo "No NVIDIA GPU in this container. AirSim needs one (Linux + NVIDIA, or a rented GPU: docs/RUN_ON_VAST.md)."
                                        echo "Without a GPU:  drone-sim start --no-gpu   (PX4's own simulator: flying, no AirSim world or camera)"; exit 1; }
+    gfx_ok || { gfx_help | sed 's/<container>/tc70045e-drone/g'
+                echo "Meanwhile:  drone-sim start --no-gpu   (PX4's own simulator: flying, no AirSim world or camera)"; exit 1; }
     stop >/dev/null
 
     # A closed connection keeps the AirSim<->PX4 port (4560) busy for up to a minute; AirSim aborts if it starts too soon.

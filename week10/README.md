@@ -64,7 +64,8 @@ comment out the camera check for that run and put it back afterwards.
 | T3 | `python3 ~/labs/week10/scripts/04_px4_ros2_bridge.py` – ROS 2 → PX4 (wait until it reports the connection) |
 | T4 | `rviz2 -d ~/labs/week10/scripts/airsim.rviz`, then in a fifth tab `ros2 topic list` and `ros2 topic hz /drone/front/image_raw` |
 
-**You should see:** the front camera image and the `map → base_link` TF in RViz; `ros2 topic list` shows
+**You should see:** the town and the drone in the **AirSim window** (RViz opens on top of it – switch with the
+taskbar), and in RViz the front camera image (left panel) and the `map → base_link` TF (RViz draws no world); `ros2 topic list` shows
 `/drone/odom`, `/drone/imu`, `/drone/gps/fix`, `/drone/px4/odom`, `/drone/cmd_vel`; the camera runs at about 9 Hz.
 **Check:** which of these topics would exist on a real drone, and which only in simulation?
 
@@ -154,6 +155,8 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| "No world, no drone" after A1 | the world is in the **AirSim window**, not in RViz: RViz opens on top of it. Bring AirSim to the front from the taskbar. RViz's 3-D view only shows a grid and the drone's axes (`base_link`) and its path – the camera image is in the panel on the left |
+| AirSim window is **black** (no town, no drone), or `drone-sim start` says the GPU's GRAPHICS driver is not in this container | the host passes the NVIDIA GPU to Docker for computing only. On the **host** (lab PC: ask IT, needs sudo): `sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo systemctl restart docker`, then `docker start tc70045e-drone`. Check: `docker exec tc70045e-drone ldconfig -p \| grep libGLX_nvidia` prints a line; `drone-sim status` shows `GPU graphics  NVIDIA driver present` |
 | `ros2 service call /drone/takeoff …` waits for ever | the PX4 bridge (T3) is not running, or still waiting for PX4: look at T3 |
 | RViz shows no image | the AirSim bridge (T2) is not running; `ros2 topic hz /drone/front/image_raw` should show about 9 Hz |
 | The drone flies off in the wrong direction once it has turned | TODO 1: the map-frame error is sent unrotated |

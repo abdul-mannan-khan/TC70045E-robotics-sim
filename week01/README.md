@@ -1,6 +1,6 @@
-# Week 01 – Your Robotics Workstation: Linux, Docker, ROS 2 and AI assistant
+# Week 01 – Your Robotics Workstation: Linux, Docker, ROS 2 and Your AI Coding Assistant
 
-Part A (2 h) installs Linux (WSL 2 on Windows), Docker, the ROS 2 Humble container and AI coding assistant.
+Part A (2 h) installs Linux (WSL 2 on Windows), Docker, the ROS 2 Humble container and your AI coding assistant.
 Part B (1 h) uses them: turtlesim, then a three-node sensor → controller → actuator loop.
 
 ## Start the container
