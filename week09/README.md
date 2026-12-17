@@ -37,17 +37,15 @@ Do the first download **before** class (10.7 GB) – not on the lab Wi-Fi.
 * **A – Linux + NVIDIA.** Check once that Docker sees the GPU: `docker run --rm --gpus all ubuntu nvidia-smi` must print
   it (if not, install the NVIDIA Container Toolkit, [docs/RUN_LOCALLY.md](../docs/RUN_LOCALLY.md)). The **first** time:
   ```bash
-  docker run -d --name tc70045e-drone --gpus all -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined \
-      -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
+  docker run -d --name tc70045e-drone --gpus all -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
   ```
   Every later session: `docker start tc70045e-drone` (`docker start` only works after this `docker run`).
   Browser: <http://localhost:6081>, password `ubuntu`.
 * **B – rent a GPU:** [docs/RUN_ON_VAST.md](../docs/RUN_ON_VAST.md), image `abdulmannan617/tc70045e-drone:latest`, 80 GB
   disk. Still *Loading* after 30 minutes? Destroy it and rent a different machine. **Destroy** it when you finish.
-* **C – no GPU.** The same container without `--gpus all` (the first time; later `docker start tc70045e-drone`):
+* **C – no GPU.** The same container without `--gpus all` (the first time; later `docker start tc70045e-drone`). It is one line: paste it as it is into PowerShell, Command Prompt or a Linux terminal:
   ```bash
-  docker run -d --name tc70045e-drone -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined \
-      -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
+  docker run -d --name tc70045e-drone -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
   ```
   In the desktop start PX4 with its own simulator instead of AirSim: `drone-sim start --no-gpu`. The scripts fly
   exactly as with AirSim (same autopilot, same MAVLink port), but there is no window with a world, and `mission.py`
@@ -57,9 +55,9 @@ Do the first download **before** class (10.7 GB) – not on the lab Wi-Fi.
 `docker run --gpus all` says `could not select device driver` or `failed to discover GPU vendor`? Docker sees no
 NVIDIA GPU: use route B or C. `docker start` says `No such container`? Run the `docker run` line first.
 
-In the desktop open a terminal and get this week's files. The drone image does not have `update-labs` yet, so the
-first time on a new machine paste this line (it installs `update-labs` from GitHub and runs it); afterwards
-`update-labs` is enough:
+In the desktop open a terminal and get this week's files. Paste this line the first time (it works on every
+version of the image: images pulled before 2 Dec 2026 have no `update-labs`, so it installs it from GitHub, then runs
+it); afterwards `update-labs` is enough:
 
 ```bash
 command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
@@ -191,6 +189,7 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| `01_hello_airsim.py` says `Retry connection over the limit`, or `drone-sim status` shows `AirSim  not running` just after a start | AirSim closed itself while starting (seen once on a rented machine): `drone-sim stop`, then `drone-sim start --world neighborhood` again. On Vast, if it happens twice, destroy the machine and rent a different one |
 | AirSim window is **black** (no town, no drone), or `drone-sim start` says the GPU's GRAPHICS driver is not in this container | the host passes the NVIDIA GPU to Docker for computing only. On the **host** (lab PC: ask IT, needs sudo): `sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo systemctl restart docker`, then `docker start tc70045e-drone`. Check: `docker exec tc70045e-drone ldconfig -p \| grep libGLX_nvidia` prints a line; `drone-sim status` shows `GPU graphics  NVIDIA driver present` |
 | `waiting for the autopilot on udpin://0.0.0.0:14550` for more than a minute | PX4 is not running or not ready: `drone-sim status`; if needed `drone-sim stop`, `drone-sim start --world mountains` (or `neighborhood` for A1, A2) |
 | `offboard failed: …` | the drone was not airborne yet or PX4 rejected the mode: land (`drone-sim stop` / `start`) and run again |

@@ -24,7 +24,7 @@ Exactly as in Week 9 ([week09/README.md](../week09/README.md#step-0--start-the-d
 route A, B or C. `docker start tc70045e-drone` only works after the first `docker run` line of Week 9 Step 0. Open the desktop,
 `update-labs`, split the terminal into three (T1, T2, T3) – this week you need a fourth (T4) too.
 
-> **Drone and CARLA images:** they have no `update-labs` yet. The first time on a new machine, paste this line instead – it installs `update-labs` from GitHub and runs it:
+> **Drone and CARLA images:** the first time, paste this line instead – it works on every version of the image (images pulled before 2 Dec 2026 have no `update-labs`: it installs it from GitHub, then runs it):
 > ```bash
 > command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
 > ```
@@ -155,6 +155,7 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| A script says `Retry connection over the limit`, or `drone-sim status` shows `AirSim  not running` just after a start | AirSim closed itself while starting (seen once on a rented machine): `drone-sim stop`, then `drone-sim start --world neighborhood` again. On Vast, if it happens twice, destroy the machine and rent a different one |
 | "No world, no drone" after A1 | the world is in the **AirSim window**, not in RViz: RViz opens on top of it. Bring AirSim to the front from the taskbar. RViz's 3-D view only shows a grid and the drone's axes (`base_link`) and its path – the camera image is in the panel on the left |
 | AirSim window is **black** (no town, no drone), or `drone-sim start` says the GPU's GRAPHICS driver is not in this container | the host passes the NVIDIA GPU to Docker for computing only. On the **host** (lab PC: ask IT, needs sudo): `sudo nvidia-ctk runtime configure --runtime=docker && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo systemctl restart docker`, then `docker start tc70045e-drone`. Check: `docker exec tc70045e-drone ldconfig -p \| grep libGLX_nvidia` prints a line; `drone-sim status` shows `GPU graphics  NVIDIA driver present` |
 | `ros2 service call /drone/takeoff …` waits for ever | the PX4 bridge (T3) is not running, or still waiting for PX4: look at T3 |

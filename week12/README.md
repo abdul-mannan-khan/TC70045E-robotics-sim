@@ -27,7 +27,7 @@ Exactly as in Week 9 ([week09/README.md](../week09/README.md#step-0--start-the-d
 route A, B or C. `docker start tc70045e-drone` only works after the first `docker run` line of Week 9 Step 0. Open the desktop,
 `update-labs`, split the terminal into three (T1, T2, T3).
 
-> **Drone and CARLA images:** they have no `update-labs` yet. The first time on a new machine, paste this line instead – it installs `update-labs` from GitHub and runs it:
+> **Drone and CARLA images:** the first time, paste this line instead – it works on every version of the image (images pulled before 2 Dec 2026 have no `update-labs`: it installs it from GitHub, then runs it):
 > ```bash
 > command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs
 > ```
@@ -148,6 +148,7 @@ What the numbers say:
 
 | Problem | Fix |
 |---|---|
+| A script says `Retry connection over the limit`, or `drone-sim status` shows `AirSim  not running` just after a start | AirSim closed itself while starting (seen once on a rented machine): `drone-sim stop`, then `drone-sim start --world neighborhood` again. On Vast, if it happens twice, destroy the machine and rent a different one |
 | `preflight.py` waits at "waiting for the autopilot" | PX4 is not running: `drone-sim status`; `drone-sim stop`, `drone-sim start --world mountains` |
 | `sensors: autopilot health  FAIL  not ok: global_position_ok, home_position_ok` straight after the start | PX4 needs about a minute for its first GPS fix: wait and run again |
 | `inject_fault.py`: `setting SYS_FAILURE_EN failed (TIMEOUT)` | PX4 missed the parameter request (we saw it in 2 of 5 runs). The script tries 5 times; if it still fails, run it again – a later run worked every time |

@@ -33,8 +33,7 @@ Do the first download **before** class (10.8 GB) – not on the lab Wi-Fi.
 * **A – Linux + NVIDIA (8 GB+).** Check once: `docker run --rm --gpus all ubuntu nvidia-smi` must print your GPU. The
   **first** time:
   ```bash
-  docker run -d --name tc70045e-carla --gpus all -p 6082:80 --shm-size 4g --security-opt seccomp=unconfined \
-      -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-carla:latest
+  docker run -d --name tc70045e-carla --gpus all -p 6082:80 --shm-size 4g --security-opt seccomp=unconfined -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-carla:latest
   ```
   Every later session: `docker start tc70045e-carla` (it only works after this `docker run`). Browser:
   <http://localhost:6082>, password `ubuntu`.
@@ -45,9 +44,9 @@ Do the first download **before** class (10.8 GB) – not on the lab Wi-Fi.
 `docker run --gpus all` says `could not select device driver` or `failed to discover GPU vendor`? Docker sees no
 NVIDIA GPU: use route B.
 
-In the desktop open a terminal and get this week's files. The CARLA image does not have `update-labs` yet, so the first
-time on a new machine paste this line (it installs `update-labs` from GitHub and runs it); afterwards `update-labs` is
-enough:
+In the desktop open a terminal and get this week's files. Paste this line the first time (it works on every version
+of the image: images pulled before 2 Dec 2026 have no `update-labs`, so it installs it from GitHub, then runs it);
+afterwards `update-labs` is enough:
 
 ```bash
 command -v update-labs >/dev/null || curl -fsSL https://raw.githubusercontent.com/abdul-mannan-khan/TC70045E-robotics-sim/main/docker/update-labs | sudo tee /usr/local/bin/update-labs >/dev/null && sudo chmod 755 /usr/local/bin/update-labs; update-labs

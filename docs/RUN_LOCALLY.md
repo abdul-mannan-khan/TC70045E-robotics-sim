@@ -38,8 +38,7 @@ docker run -d --name tc70045e -p 6080:80 --shm-size 2g --security-opt seccomp=un
 GPU images: add `--gpus all` and change the image name, for example
 
 ```bash
-docker run -d --name tc70045e-drone --gpus all -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined \
-    -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
+docker run -d --name tc70045e-drone --gpus all -p 6081:80 --shm-size 4g --security-opt seccomp=unconfined -e USER=ubuntu -e RESOLUTION=1600x900 abdulmannan617/tc70045e-drone:latest
 ```
 
 **With a clone of the repository (keeps your edits on your own disk):**

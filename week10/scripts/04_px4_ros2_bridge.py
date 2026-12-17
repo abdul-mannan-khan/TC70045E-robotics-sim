@@ -46,7 +46,7 @@ class Px4Bridge(Node):
         self.last_cmd = 0.0
         self.offboard = False
         self.pending = None                          # the set-point still on its way to PX4
-        self.status = {'armed': False, 'mode': '?', 'alt': 0.0}
+        self.status = {'armed': False, 'mode': '?', 'alt': 0.0, 'in_air': False}
         self.heading = 0.0                           # PX4 heading [deg], 0 = north, clockwise
         self.pub_odom = self.create_publisher(Odometry, '/drone/px4/odom', 10)
         self.pub_status = self.create_publisher(String, '/drone/px4/status', 10)
@@ -68,7 +68,7 @@ class Px4Bridge(Node):
         async for s in self.drone.core.connection_state():
             if s.is_connected:
                 break
-        for coro in (self.watch_odom(), self.watch_armed(), self.watch_mode(), self.watch_alt(),
+        for coro in (self.watch_odom(), self.watch_armed(), self.watch_in_air(), self.watch_mode(), self.watch_alt(),
                      self.watch_heading()):
             asyncio.ensure_future(coro)
         self.get_logger().info('PX4 connected - services /drone/takeoff and /drone/land are ready')
@@ -94,6 +94,10 @@ class Px4Bridge(Node):
         async for a in self.drone.telemetry.armed():
             self.status['armed'] = a
 
+    async def watch_in_air(self):
+        async for a in self.drone.telemetry.in_air():
+            self.status['in_air'] = a
+
     async def watch_mode(self):
         async for m in self.drone.telemetry.flight_mode():
             self.status['mode'] = str(m)
@@ -105,6 +109,14 @@ class Px4Bridge(Node):
     async def takeoff(self):
         alt = float(self.get_parameter('altitude').value)
         t0 = time.time()
+        while (self.status['in_air'] or self.status['armed']) and not self.offboard:   # a landing still finishing
+            if time.time() - t0 > 60:
+                raise RuntimeError('the drone is still in the air or armed after 60 s - wait until it has landed '
+                                   'and disarmed, then call /drone/takeoff again')
+            await asyncio.sleep(0.5)
+        if self.offboard and self.status['in_air']:
+            return 'already airborne at %.1f m, offboard - send /drone/cmd_vel' % self.status['alt']
+        t0 = time.time()
         async for h in self.drone.telemetry.health():
             if (h.is_global_position_ok and h.is_home_position_ok) or h.is_armable or time.time() - t0 > 90:
                 break
@@ -114,6 +126,10 @@ class Px4Bridge(Node):
         t0 = time.time()
         while self.status['alt'] < 0.9 * alt and time.time() - t0 < 40:   # PX4 settles a little low
             await asyncio.sleep(0.2)
+        if self.status['alt'] < 0.5 * alt:                 # never switch to offboard on the ground
+            await self.drone.action.land()
+            raise RuntimeError('PX4 did not climb (%.1f m after 40 s) - see /drone/px4/status; if this repeats: '
+                               'drone-sim stop, drone-sim start, restart this bridge' % self.status['alt'])
         await self.drone.offboard.set_velocity_body(VelocityBodyYawspeed(0.0, 0.0, 0.0, 0.0))
         await self.drone.offboard.start()
         self.offboard = True
@@ -130,16 +146,16 @@ class Px4Bridge(Node):
 
     def on_takeoff(self, req, res):
         try:
-            res.message, res.success = self.call(self.takeoff()), True
+            res.message, res.success = self.call(self.takeoff(), timeout=240), True
         except Exception as e:                       # report the autopilot's reason instead of crashing
-            res.message, res.success = 'take-off failed: %s' % e, False
+            res.message, res.success = 'take-off failed: %s' % (str(e) or type(e).__name__), False
         return res
 
     def on_land(self, req, res):
         try:
             res.message, res.success = self.call(self.land()), True
         except Exception as e:
-            res.message, res.success = 'land failed: %s' % e, False
+            res.message, res.success = 'land failed: %s' % (str(e) or type(e).__name__), False
         return res
 
     def on_cmd(self, msg):

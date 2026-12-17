@@ -1,5 +1,33 @@
 # What has been tested, and what has not
 
+## Drone weeks 9, 10 and 12 - re-tested as a student, 17 December 2026
+
+Image `abdulmannan617/tc70045e-drone:latest` (sha256:1830be04..., 2 Dec 2026) pulled fresh, a new container, no
+course files mounted; every step typed as in the READMEs, starting with the Step 0 update line.
+
+| Route | Machine | Steps | Result |
+|---|---|---|---|
+| A/B - GPU, AirSim | Vast RTX A4000 | W9 Step 0, A1, A2; W10 A1 (both bridges, RViz), A2 (services, cmd_vel, square), A3, mission as given, solution, watchdog; W9 mountains A3 as given, solution, `--max-time 20`; W12 preflight as given, solution, 1 x 1 km, A3 GPS off / on | **all pass**. W9 A1 `Connected!`, camera picture; A2 square landed; A3 as given 22 photos, worst miss 136.82 m; solution 6/6 reached (0.90-0.98 m), 535 m, 6 photos, 89 s; `--max-time 20` ABORTED, 4 photos, landed. W10 square 0.20 m from the start; solution 4/4 waypoints, miss 0.43-0.49 m, 4 photos; watchdog fired 2 s after the camera bridge stopped and landed. W12 GO / GO / NO-GO (battery); GPS off: NO-GO, mission not started; GPS on: GO |
+| C - no GPU | this laptop (Linux, container without `--gpus`) and the Vast box with `--no-gpu` | W9 Step 0, A2, A3, solution, `--max-time 20`; W10 bridge + relay, services, square, mission, solution; W12 survey, preflight x 3 | **all pass** after the bridge fix below. W9 solution 6/6 (0.67-1.00 m), 540 m; time limit ABORTED and landed. W10 square 0.06-0.10 m from the start; solution lands on its camera watchdog (expected on route C). W12 GO / GO / NO-GO |
+
+Found and fixed on 17 Dec:
+* **Week 10 PX4 bridge** (`week10/scripts/04_px4_ros2_bridge.py`, also `examples/airsim/`): a `/drone/takeoff` sent
+  while the drone was still landing (e.g. the mission straight after the square) reported "airborne at -0.1 m" and
+  switched to offboard on the ground; the next take-off failed with an empty message. Now it waits until the drone
+  has landed and disarmed, refuses offboard if PX4 did not climb (with the reason), answers "already airborne" in
+  the air, and always gives a reason. Re-tested back to back on both routes: 3 take-offs straight after a landing
+  all climbed to 13.5 m.
+* **Blackboard Before Class text** (Weeks 9-12) had no link to the instructions and no commands: now it has the
+  README link, the `docker run` line, the Vast guide link and the update line; the duplicate download task is gone.
+* **`docker run` lines** for the drone and CARLA images are now one line, so they paste into PowerShell and Command
+  Prompt (the `\` line breaks only work in a Linux shell).
+* README: "the image has no update-labs" corrected; new troubleshooting row for AirSim closing itself at start.
+
+Seen once, not reproduced: on the first Vast A4000 AirSim reported "up" and then closed (A1: `Retry connection over
+the limit`); on a second A4000 the same image started every time. The troubleshooting row covers it.
+Not tested: Docker Desktop on a real Windows laptop (route C there is expected to behave as on Linux), a
+lab PC, the real Pixhawk (Week 12 HIL).
+
 ## AY26-27 simulation course - containers tested on Vast.ai GPU machines, 6-7 October 2026
 
 | Image | Test | Result |
